@@ -510,7 +510,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
   function telaInicio() {
     const nome = ler(K.avaliador, '');
     const instr = ler(K.instrumento, 'apresentacao');
-    const grupos = lerGrupos().slice().sort((a, b) => a.numero - b.numero);
+    const grupos = gruposDoAvaliador(lerGrupos().slice().sort((a, b) => a.numero - b.numero), nome);
     const avs = lerAvaliacoes();
     const opcoes = Object.keys(CRITERIOS).map(k => `
       <label class="opcao"><input type="radio" name="instrumento" value="${k}" ${k === instr ? 'checked' : ''}>
@@ -540,8 +540,8 @@ fieldset { border: 0; padding: 0; margin: 0; }
       </section>
       <section class="card" aria-labelledby="tit-grupos">
         <h2 id="tit-grupos" style="margin-top:0">Grupos</h2>
-        ${grupos.length ? `<ul class="lista">${itens}</ul>` : '<p class="dica">Nenhum grupo cadastrado ainda. Cadastre abaixo.</p>'}
-        <details id="det-grupo" ${grupos.length ? '' : 'open'} style="margin-top:14px">
+        ${grupos.length ? `<ul class="lista">${itens}</ul>` : (nome ? '<p class="dica">Nenhum grupo para este avaliador.</p>' : '<p class="dica">Selecione seu nome para ver os grupos que você vai avaliar.</p>')}
+        <details id="det-grupo" style="margin-top:14px">
           <summary class="btn" style="width:100%">+ Cadastrar grupo</summary>
           <form id="form-grupo" class="card" novalidate>
             <label for="g-numero">Número do grupo</label>
@@ -680,7 +680,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
     const r = registroAtual();
     if (!r) { estado.tela = 'inicio'; return telaInicio(); }
     const cfg = CRITERIOS[r.instrumento];
-    const grupos = lerGrupos().slice().sort((a, b) => a.numero - b.numero);
+    const grupos = gruposDoAvaliador(lerGrupos().slice().sort((a, b) => a.numero - b.numero), r.avaliador);
     if (r.grupo && !grupos.some(g => g.numero === r.grupo)) grupos.push({ numero: r.grupo, titulo: '' });
     const opcoesGrupo = ['<option value="">Escolha o grupo</option>'].concat(grupos.map(g =>
       `<option value="${g.numero}" ${g.numero === r.grupo ? 'selected' : ''}>Grupo ${g.numero}${g.titulo ? ' · ' + esc(g.titulo) : ''}</option>`)).join('');
@@ -1225,7 +1225,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
     const t = e.target;
     if (t.name === 'instrumento') { gravar(K.instrumento, t.value); atualizarStatusGrupos(); }
     else if (t.id === 'av-grupo') trocarGrupo(t);
-    else if (t.id === 'nome') gravar(K.avaliador, limpar(t.value, LIM.avaliador));
+    else if (t.id === 'nome') { gravar(K.avaliador, limpar(t.value, LIM.avaliador)); render(); }
   });
 
   document.addEventListener('focusout', e => {
@@ -1299,6 +1299,20 @@ fieldset { border: 0; padding: 0; margin: 0; }
   /* ---------------------------------------------------------------- */
   /* Início                                                            */
   /* ---------------------------------------------------------------- */
+  /* Grupos que cada avaliador vai avaliar (números dos grupos) */
+  const GRUPOS_POR_AVALIADOR = {
+    'Yasmim Ribeiro Fracaroli': [1, 3, 6, 7, 10],
+    'Caren Noble': [2, 4, 7, 8, 11],
+    'Isabelle Cristinne Pinto Costa': [1, 5, 6, 8],
+    'Maria Betânia': [2, 4, 9, 10],
+    'Marina Bavaresco': [3, 5, 9, 11]
+  };
+  function gruposDoAvaliador(lista, nome) {
+    if (!nome) return [];
+    const nums = GRUPOS_POR_AVALIADOR[nome];
+    return nums ? lista.filter(g => nums.includes(g.numero)) : lista;
+  }
+
   $('#disciplina').textContent = DISCIPLINA;
   render();
   setTimeout(() => enviarPendentes(false), 1500);
