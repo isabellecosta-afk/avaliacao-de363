@@ -532,8 +532,8 @@ fieldset { border: 0; padding: 0; margin: 0; }
       <h1>Avaliar</h1>
       <section class="card">
         <label for="nome">Seu nome (avaliador)</label>
-        <input type="text" id="nome" maxlength="${LIM.avaliador}" autocomplete="name" value="${esc(nome)}" aria-describedby="nome-dica">
-        <p class="dica" id="nome-dica">Fica guardado neste aparelho. Use sempre o mesmo nome: ele identifica a sua linha na planilha.</p>
+        <select id="nome" aria-describedby="nome-dica">${opcoesAvaliador(nome)}</select>
+        <p class="dica" id="nome-dica">Escolha seu nome na lista. A escolha fica guardada neste aparelho.</p>
       </section>
       <section class="card">
         <fieldset><legend>Instrumento</legend><div class="opcoes">${opcoes}</div></fieldset>
@@ -628,7 +628,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
   function abrirParaGrupo(num) {
     const nome = limpar(ler(K.avaliador, ''), LIM.avaliador);
     if (!chaveAvaliador(nome)) {
-      alert('Digite seu nome antes de avaliar.');
+      alert('Selecione seu nome antes de avaliar.');
       $('#nome').focus();
       return;
     }
@@ -1254,6 +1254,47 @@ fieldset { border: 0; padding: 0; margin: 0; }
 
   // Outra aba do mesmo aparelho alterou os dados
   window.addEventListener('storage', () => redesenharSeguro());
+
+  /* ---------------------------------------------------------------- */
+  /* Avaliadores pré-definidos — o avaliador só escolhe o nome         */
+  /* ---------------------------------------------------------------- */
+  const AVALIADORES = [
+    'Caren Noble',
+    'Isabelle Cristinne Pinto Costa',
+    'Maria Betânia',
+    'Marina Bavaresco',
+    'Yasmim Ribeiro Fracaroli'
+  ];
+  function opcoesAvaliador(atual) {
+    const lista = AVALIADORES.slice();
+    if (atual && !lista.includes(atual)) lista.push(atual);
+    return `<option value="" ${atual ? '' : 'selected'} disabled>Selecione seu nome</option>` +
+      lista.map(n => `<option value="${esc(n)}" ${n === atual ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  }
+  /* ---------------------------------------------------------------- */
+  /* Grupos pré-cadastrados (banners) — entram em todo aparelho        */
+  /* ---------------------------------------------------------------- */
+  const GRUPOS_PADRAO = [
+    { numero: 1,  titulo: '', integrantes: 'Daniele Caroline Pereira da Silva; Alessandra Munique Fernandes Gomes' },
+    { numero: 2,  titulo: '', integrantes: 'Gabriel de Oliveira Rodrigues; Giovanna Lara de Oliveira' },
+    { numero: 3,  titulo: '', integrantes: 'Ana Beatriz Castilho Koga; Flávio Alexandre Aparecido Alves Delfino' },
+    { numero: 4,  titulo: '', integrantes: 'Lavinia Campos Dionizio; Leticia Fagundes Lemos; Giovanna Reis de Oliveira' },
+    { numero: 5,  titulo: '', integrantes: 'Maria Eduarda Wiezel Marques; Raissa Pires da Silva' },
+    { numero: 6,  titulo: '', integrantes: 'Bianca Albarracin Moreira; Thiago Souza de Macedo; Pamela Vitoria Campos' },
+    { numero: 7,  titulo: '', integrantes: 'Francisca Lara Ribeiro Oliveira; Julia Vitoria Paulino Elias; Eloiza Silvia Fernandes' },
+    { numero: 8,  titulo: '', integrantes: 'Guilherme Vilas Boas Ferreira; Gabriela Campiotti Donato; Elizandra Ferreira da Cruz Ciscon' },
+    { numero: 9,  titulo: '', integrantes: 'Thays Zucareli Martins; Vitoria Maria de Assis; Murillo de Miranda' },
+    { numero: 10, titulo: '', integrantes: 'Priscila Altivo Lino; Ricardo Miguel Oliveira; Rafaella Monte de Camargo' },
+    { numero: 11, titulo: '', integrantes: 'Milena Scarpato Ferreira; Yasmin da Silva Pinto; Iasmin Aparecida Silva' }
+  ];
+  (function semearGrupos() {
+    const grupos = lerGrupos();
+    let mudou = false;
+    GRUPOS_PADRAO.forEach(p => {
+      if (!grupos.some(g => g.numero === p.numero)) { grupos.push(Object.assign({}, p)); mudou = true; }
+    });
+    if (mudou) gravar(K.grupos, grupos);
+  })();
 
   /* ---------------------------------------------------------------- */
   /* Início                                                            */
