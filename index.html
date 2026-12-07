@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14284B">
+<title>Avaliação de Casos Clínicos · DE363</title>
+
+<script>
+/* =======================================================================
+   CONFIGURAÇÃO: edite só esta parte
+   ======================================================================= */
+
+// Endereço do Aplicativo da Web do Apps Script (termina em /exec).
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFmQseajPszn_MmOUhGX9ntOBuayYbVaIgOfF3edTU6ELcH1lWJCklpobPD8Y1hw7JgA/exec';
+
+// Mesma chave escrita no Code.gs (variável TOKEN).
+const TOKEN = 'DE363-4pkkmwoiu0c7';
+
+const DISCIPLINA = 'DE363 · Processo de Enfermagem · UNIFAL-MG · 2026.2';
+
+/*
+  CRITÉRIOS
+  - "id": não mude depois que as avaliações começarem (liga a nota à coluna da planilha).
+          Se mudar, mude também no Code.gs (lista INSTRUMENTOS).
+  - "maximo": nota máxima em reais (0.25 = 0,25). Use ponto, não vírgula.
+  - "descricao": texto de apoio que aparece no cartão do critério.
+  - "subcriterios": quando existem, a nota é dada em cada subcritério e o critério mostra a soma.
+  A ferramenta confere sozinha se as somas batem com "maximo" do bloco e "total".
+*/
+const CRITERIOS = {
+  apresentacao: {
+    nome: 'Apresentação do caso clínico',
+    total: 5.00,
+    blocos: [
+      {
+        nome: 'Apresentação oral',
+        maximo: 3.75,
+        criterios: [
+          { id: 'introducao', nome: 'Introdução', descricao: '', maximo: 0.25 },
+          { id: 'fisiopatologia', nome: 'Fisiopatologia da doença', descricao: '', maximo: 0.50 },
+          { id: 'relatorio', nome: 'Relatório de Enfermagem', descricao: '', maximo: 0.50 },
+          {
+            id: 'plano', nome: 'Plano de Cuidados', descricao: '', maximo: 1.50,
+            subcriterios: [
+              { id: 'plano_diagnostico', nome: 'a) Diagnóstico de Enfermagem', descricao: '', maximo: 0.50 },
+              { id: 'plano_intervencoes', nome: 'b) Intervenções', descricao: '', maximo: 0.50 },
+              { id: 'plano_resultados', nome: 'c) Resultados esperados', descricao: '', maximo: 0.50 }
+            ]
+          },
+          { id: 'conclusao', nome: 'Conclusão', descricao: '', maximo: 0.25 },
+          { id: 'comunicacao', nome: 'Comunicação e domínio do conteúdo', descricao: '', maximo: 0.50 },
+          { id: 'arguicao', nome: 'Arguição', descricao: '', maximo: 0.25 }
+        ]
+      },
+      {
+        nome: 'Banner',
+        maximo: 1.25,
+        criterios: [
+          { id: 'banner_organizacao', nome: 'Organização, legibilidade e design', descricao: '', maximo: 0.50 },
+          { id: 'banner_conteudo', nome: 'Conteúdo e rigor científico do banner', descricao: '', maximo: 0.50 },
+          { id: 'banner_sigilo', nome: 'Sigilo e orientações do evento', descricao: '', maximo: 0.25 }
+        ]
+      }
+    ]
+  },
+  escrito: {
+    nome: 'Trabalho escrito',
+    total: 10.00,
+    blocos: [
+      {
+        nome: 'Trabalho escrito',
+        maximo: 10.00,
+        criterios: [
+          { id: 'estrutura', nome: 'Estrutura formal e normatização', descricao: '', maximo: 0.50 },
+          { id: 'escrita_sigilo', nome: 'Escrita e sigilo', descricao: '', maximo: 0.50 },
+          { id: 'introducao', nome: 'Introdução', descricao: '', maximo: 1.00 },
+          { id: 'fisiopatologia', nome: 'Fisiopatologia da doença', descricao: '', maximo: 1.50 },
+          { id: 'relatorio', nome: 'Relatório de Enfermagem', descricao: '', maximo: 1.50 },
+          {
+            id: 'plano', nome: 'Plano de Cuidados', descricao: '', maximo: 3.50,
+            subcriterios: [
+              { id: 'plano_diagnostico', nome: 'a) Diagnóstico de Enfermagem', descricao: '', maximo: 1.25 },
+              { id: 'plano_intervencoes', nome: 'b) Intervenções', descricao: '', maximo: 1.25 },
+              { id: 'plano_resultados', nome: 'c) Resultados esperados', descricao: '', maximo: 1.00 }
+            ]
+          },
+          { id: 'conclusao', nome: 'Conclusão', descricao: '', maximo: 0.50 },
+          { id: 'referencias', nome: 'Referências e fundamentação', descricao: '', maximo: 1.00 }
+        ]
+      }
+    ]
+  }
+};
+/* ======================= fim da configuração ======================= */
+</script>
+
+<style>
+:root {
+  --azul: #14284B;
+  --azul2: #1D3B70;
+  --laranja: #F59A3C;
+  --foco: #A64F00;
+  --fundo: #F4F2EC;
+  --cartao: #FFFFFF;
+  --texto: #1A1D24;
+  --suave: #4A5262;
+  --borda: #C9CED8;
+  --erro: #B3261E;
+  --ok: #145A2B;
+  --raio: 14px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--fundo); color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  line-height: 1.45;
+}
+body.com-rodape main { padding-bottom: 150px; }
+.pular { position: absolute; left: -999px; top: 0; background: #fff; padding: 8px 12px; z-index: 50; }
+.pular:focus { left: 8px; top: 8px; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+
+/* Topo */
+.topo { background: var(--azul); color: #fff; padding: 12px 16px 0; position: sticky; top: 0; z-index: 20; }
+.marca strong { display: block; font-size: 1.1rem; }
+.marca span { display: block; font-size: .8rem; opacity: .9; }
+.topo nav { display: flex; gap: 4px; margin-top: 10px; }
+.topo nav button {
+  flex: 1; min-height: 48px; font: inherit; font-size: .95rem; font-weight: 600;
+  background: transparent; color: #fff; border: 0; border-bottom: 4px solid transparent; cursor: pointer;
+}
+.topo nav button[aria-current="page"] { border-bottom-color: var(--laranja); }
+#badge:not(:empty) { background: var(--laranja); color: #1A1D24; border-radius: 999px; padding: 0 8px; font-size: .8rem; margin-left: 4px; }
+
+/* Avisos */
+#avisos { position: relative; z-index: 15; }
+.aviso { padding: 10px 16px; font-size: .92rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.aviso.atencao { background: #FFE7B3; color: #4D3000; }
+.aviso.erro { background: #F8D7D5; color: #6E120D; }
+.aviso.info { background: #DCE5F5; color: #14284B; }
+.aviso .btn { min-height: 40px; padding: 6px 14px; font-size: .9rem; }
+
+main { max-width: 760px; margin: 0 auto; padding: 16px 12px 40px; }
+h1 { font-size: 1.35rem; margin: .2em 0 .4em; color: var(--azul); }
+h2 { font-size: 1.15rem; margin: 1.4em 0 .5em; color: var(--azul); }
+h3 { font-size: 1.05rem; margin: 0; }
+.card { background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px; margin: 12px 0; }
+label, legend { font-weight: 600; display: block; margin: 0 0 6px; }
+.dica { color: var(--suave); font-size: .88rem; margin: 6px 0 0; }
+input[type=text], textarea, select {
+  width: 100%; font: inherit; font-size: 1.05rem; padding: 12px; min-height: 52px;
+  border: 2px solid var(--borda); border-radius: 10px; background: #fff; color: var(--texto);
+}
+textarea { min-height: 110px; resize: vertical; }
+input[aria-invalid="true"] { border-color: var(--erro); }
+fieldset { border: 0; padding: 0; margin: 0; }
+
+/* Botões */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 52px; padding: 10px 18px; font: inherit; font-weight: 600; font-size: 1rem;
+  border-radius: 10px; border: 2px solid var(--azul); background: #fff; color: var(--azul); cursor: pointer;
+  text-decoration: none;
+}
+.btn.primario { background: var(--azul); color: #fff; }
+.btn.destaque { background: var(--laranja); border-color: var(--laranja); color: #1A1D24; }
+.btn.perigo { border-color: var(--erro); color: var(--erro); }
+.btn.pequeno { min-height: 44px; padding: 6px 12px; font-size: .9rem; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.fila-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fila-botoes .btn { flex: 1 1 auto; }
+
+/* Escolha do instrumento */
+.opcoes { display: grid; gap: 10px; }
+.opcao { display: flex; gap: 12px; align-items: center; border: 2px solid var(--borda); border-radius: 12px; padding: 12px 14px; font-weight: 600; cursor: pointer; min-height: 56px; margin: 0; }
+.opcao input { width: 24px; height: 24px; accent-color: var(--azul); flex: none; }
+.opcao small { display: block; font-weight: 400; color: var(--suave); }
+.opcao:has(input:checked) { border-color: var(--azul); background: #E8ECF4; }
+
+/* Grupos */
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.grupo { border: 1px solid var(--borda); border-radius: 12px; padding: 12px; background: #fff; }
+.grupo-num { font-weight: 700; color: var(--azul); }
+.grupo-tit { display: block; }
+.grupo-int { display: block; color: var(--suave); font-size: .88rem; }
+.grupo .fila-botoes .btn.primario { flex: 1 1 100%; }
+
+/* Chips de status */
+.chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 700; margin-top: 4px; }
+.chip.nao { background: #fff; border: 1px solid var(--borda); color: var(--suave); }
+.chip.rascunho { background: #E4E7EC; color: #2B3440; }
+.chip.pendente { background: #FFE7B3; color: #4D3000; }
+.chip.enviada { background: #D6F0DD; color: var(--ok); }
+
+/* Critérios */
+.crit { background: #fff; border: 1px solid var(--borda); border-left: 6px solid var(--borda); border-radius: 12px; padding: 14px; margin: 10px 0; }
+.crit.feito { border-left-color: var(--azul2); }
+.crit.invalido { border-left-color: var(--erro); }
+.crit.pai { border-left-color: var(--laranja); background: #FFFBF4; }
+.crit.pai .crit { margin: 10px 0 0; }
+.crit-topo { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.crit-topo label { margin: 0; }
+.max { color: var(--suave); font-size: .88rem; white-space: nowrap; }
+.desc { color: var(--suave); font-size: .9rem; margin: 4px 0 0; }
+.linha-nota { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.linha-nota input { max-width: 140px; font-size: 1.3rem; font-weight: 700; text-align: center; }
+.linha-nota span { color: var(--suave); }
+.atalhos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.atalhos button {
+  min-height: 52px; font: inherit; border: 2px solid var(--azul2); background: #fff; color: var(--azul2);
+  border-radius: 10px; cursor: pointer; padding: 4px 2px; line-height: 1.1;
+}
+.atalhos button b { display: block; font-size: .95rem; }
+.atalhos button small { display: block; font-size: .75rem; }
+.atalhos button[aria-pressed="true"] { background: var(--azul2); color: #fff; }
+.msg { margin: 6px 0 0; font-size: .88rem; color: var(--erro); min-height: 0; }
+.msg:empty { display: none; }
+
+/* Rodapé fixo com totais */
+#rodape {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: var(--azul); color: #fff; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 16px rgba(0,0,0,.2);
+}
+.rod-blocos { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; }
+.rod-blocos .rot { opacity: .9; }
+.rod-total { font-size: 1.15rem; margin-top: 2px; }
+.rod-total strong { font-size: 1.6rem; color: var(--laranja); }
+.rod-cont { font-size: .82rem; opacity: .9; }
+
+/* Avaliações salvas */
+.av { border: 1px solid var(--borda); border-radius: 12px; padding: 12px; background: #fff; }
+.av-tit { font-weight: 700; color: var(--azul); }
+.av-meta { color: var(--suave); font-size: .88rem; }
+.av-erro { color: var(--erro); font-size: .88rem; margin: 4px 0 0; }
+.verif li { margin: 4px 0; }
+.verif .ok { color: var(--ok); font-weight: 700; }
+.verif .falha { color: var(--erro); font-weight: 700; }
+
+/* Toast */
+#toast {
+  position: fixed; left: 50%; transform: translateX(-50%) translateY(20px); bottom: 150px; z-index: 40;
+  background: #1A1D24; color: #fff; padding: 12px 18px; border-radius: 10px; max-width: 90vw;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+#toast.vis { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+#impressao { display: none; }
+
+@media (min-width: 700px) {
+  .opcoes { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------------- Impressão ---------------- */
+@media print {
+  @page { size: A4; margin: 15mm; }
+  html { font-size: 11pt; }
+  body { background: #fff; }
+  body > *:not(#impressao) { display: none !important; }
+  body:not(.imprimindo) > #impressao { display: none !important; }
+  body.imprimindo > #impressao { display: block !important; }
+  #impressao h1 { font-size: 15pt; margin: 0; color: #000; }
+  #impressao .sub { margin: 2px 0 10px; }
+  #impressao dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 10px; }
+  #impressao dt { font-weight: 700; }
+  #impressao dd { margin: 0; }
+  #impressao table { width: 100%; border-collapse: collapse; }
+  #impressao th, #impressao td { border: 1px solid #555; padding: 4px 6px; text-align: left; vertical-align: top; }
+  #impressao td.n, #impressao th.n { text-align: right; width: 22mm; }
+  #impressao tr.bloco td { background: #eee; font-weight: 700; }
+  #impressao tr.sub td:first-child { padding-left: 18px; }
+  #impressao tr.total td { font-weight: 700; font-size: 12pt; }
+  #impressao .coment { border: 1px solid #555; padding: 6px; min-height: 25mm; white-space: pre-wrap; }
+  #impressao .assin { margin-top: 18mm; border-top: 1px solid #000; width: 80mm; padding-top: 2px; }
+  #impressao .rodape-imp { margin-top: 8mm; font-size: 8.5pt; color: #444; }
+}
+</style>
+</head>
+<body>
+<a class="pular" href="#app">Pular para o conteúdo</a>
+<header class="topo">
+  <div class="marca"><strong>Avaliação de Casos Clínicos</strong><span id="disciplina"></span></div>
+  <nav aria-label="Seções">
+    <button type="button" data-acao="nav" data-nav="inicio">Avaliar</button>
+    <button type="button" data-acao="nav" data-nav="lista">Minhas avaliações<span id="badge"></span></button>
+  </nav>
+</header>
+<div id="avisos" aria-live="polite"></div>
+<main id="app" tabindex="-1"></main>
+<div id="rodape" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="impressao"></div>
+<noscript><p style="padding:16px">Ative o JavaScript para usar a ferramenta.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- */
+  /* Constantes e utilidades                                           */
+  /* ---------------------------------------------------------------- */
+  const K = {
+    avaliador: 'de363.avaliador',
+    grupos: 'de363.grupos',
+    avaliacoes: 'de363.avaliacoes',
+    instrumento: 'de363.instrumento'
+  };
+  const LIM = { avaliador: 80, titulo: 200, comentarios: 2000, integrantes: 500 };
+  const PASSO = 5;                       // 0,05 em centésimos
+  const ATALHOS = [100, 75, 50, 25, 0];  // porcentagens
+  const STATUS = { rascunho: 'Rascunho', pendente: 'Pendente', enviada: 'Enviada' };
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const app = $('#app');
+
+  function ler(k, padrao) {
+    try { const v = localStorage.getItem(k); return v === null ? padrao : JSON.parse(v); }
+    catch (e) { return padrao; }
+  }
+  function gravar(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch (e) {
+      alert('Não foi possível salvar neste aparelho (memória cheia ou navegação privada). ' +
+            'Use "Baixar JSON" em Minhas avaliações para guardar uma cópia.');
+      return false;
+    }
+  }
+  const lerAvaliacoes = () => ler(K.avaliacoes, []);
+  const lerGrupos = () => ler(K.grupos, []);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function limpar(s, lim) {
+    return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim().slice(0, lim);
+  }
+  // Mesmo cálculo do Code.gs: o ID da linha na planilha.
+  function chaveAvaliador(nome) {
+    return limpar(nome, LIM.avaliador).toLowerCase().replace(/\s+/g, ' ').replace(/^[=+\-@\s]+/, '');
+  }
+  function chaveDe(r) { return chaveAvaliador(r.avaliador) + '|' + r.instrumento + '|' + r.grupo; }
+  function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function agora() { return new Date().toISOString(); }
+  function dataBR(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Notas em centésimos (inteiros)                                    */
+  /* ---------------------------------------------------------------- */
+  const cent = v => Math.round(Number(v) * 100);
+  function fmt(c) {
+    if (c === null || c === undefined) return '—';
+    const s = c < 0 ? '-' : '';
+    c = Math.abs(c);
+    return s + Math.floor(c / 100) + ',' + String(c % 100).padStart(2, '0');
+  }
+  function lerCampo(txt) {
+    const s = String(txt).trim().replace(',', '.');
+    if (s === '') return { vazio: true };
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return { erro: 'Digite só números, por exemplo 0,25.' };
+    const n = Number(s);
+    const c = Math.round(n * 100);
+    return { c: c, exato: Math.abs(n * 100 - c) < 1e-6 };
+  }
+  function ajustar(c, max) {
+    let a = Math.round(c / PASSO) * PASSO;
+    if (a > max) a = max;
+    if (a < 0) a = 0;
+    return a;
+  }
+  function pct(max, p) { return Math.round(max * p / (100 * PASSO)) * PASSO; }
+
+  const FOLHAS = {};
+  // Lista "achatada" dos itens que recebem nota (subcritérios no lugar do critério-pai), na ordem da planilha.
+  function folhas(instr) {
+    if (FOLHAS[instr]) return FOLHAS[instr];
+    const out = [];
+    CRITERIOS[instr].blocos.forEach((b, bi) => b.criterios.forEach(c => {
+      if (c.subcriterios && c.subcriterios.length) {
+        c.subcriterios.forEach(s => out.push(Object.assign({}, s, { bloco: bi, pai: c, maxC: cent(s.maximo) })));
+      } else {
+        out.push(Object.assign({}, c, { bloco: bi, pai: null, maxC: cent(c.maximo) }));
+      }
+    }));
+    return (FOLHAS[instr] = out);
+  }
+  const folha = (instr, id) => folhas(instr).find(f => f.id === id);
+  const rotulo = f => (f.pai ? f.pai.nome + ' · ' : '') + f.nome;
+  const temNota = v => v !== null && v !== undefined;
+  const totalCent = r => folhas(r.instrumento).reduce((a, f) => a + (r.notas[f.id] || 0), 0);
+  const blocoCent = (r, bi) => folhas(r.instrumento).filter(f => f.bloco === bi).reduce((a, f) => a + (r.notas[f.id] || 0), 0);
+  const maxTotal = instr => cent(CRITERIOS[instr].total);
+  const faltando = r => folhas(r.instrumento).filter(f => !temNota(r.notas[f.id]));
+
+  /** Confere o objeto CRITERIOS: somas de subcritérios, blocos e total. */
+  function verificarConfig() {
+    const linhas = [], erros = [];
+    Object.keys(CRITERIOS).forEach(k => {
+      const cfg = CRITERIOS[k];
+      const ids = new Set();
+      let soma = 0;
+      cfg.blocos.forEach(b => {
+        let sb = 0;
+        b.criterios.forEach(c => {
+          const mc = cent(c.maximo);
+          if (c.subcriterios && c.subcriterios.length) {
+            const ss = c.subcriterios.reduce((a, s) => a + cent(s.maximo), 0);
+            if (ss !== mc) erros.push(`${cfg.nome}: os subcritérios de "${c.nome}" somam ${fmt(ss)}, mas o máximo é ${fmt(mc)}.`);
+          }
+          sb += mc;
+        });
+        if (b.maximo !== undefined && cent(b.maximo) !== sb) erros.push(`${cfg.nome}: o bloco "${b.nome}" soma ${fmt(sb)}, mas o máximo é ${fmt(cent(b.maximo))}.`);
+        soma += sb;
+      });
+      folhas(k).forEach(f => { if (ids.has(f.id)) erros.push(`${cfg.nome}: o id "${f.id}" está repetido.`); ids.add(f.id); });
+      const somaFolhas = folhas(k).reduce((a, f) => a + f.maxC, 0);
+      const ok = soma === cent(cfg.total) && somaFolhas === cent(cfg.total);
+      if (!ok) erros.push(`${cfg.nome}: os critérios somam ${fmt(somaFolhas)}, mas o total é ${fmt(cent(cfg.total))}.`);
+      linhas.push({ ok: ok, texto: `${cfg.nome}: todos os critérios no máximo somam ${fmt(somaFolhas)} (esperado ${fmt(cent(cfg.total))})` });
+    });
+    return { linhas: linhas, erros: erros };
+  }
+  const CONFIG = verificarConfig();
+  const urlOk = () => /^https?:\/\//.test(SCRIPT_URL) && !/COLE-AQUI/.test(SCRIPT_URL);
+
+  /* ---------------------------------------------------------------- */
+  /* Estado da tela e registro em edição                               */
+  /* ---------------------------------------------------------------- */
+  const estado = { tela: 'inicio', uid: null, novo: null, invalidos: new Set() };
+
+  function registroAtual() {
+    return lerAvaliacoes().find(a => a.uid === estado.uid) || estado.novo;
+  }
+  /** Altera a avaliação em edição direto no armazenamento (salvamento automático). */
+  function atualizarRegistro(fn) {
+    const lista = lerAvaliacoes();
+    let r = lista.find(a => a.uid === estado.uid);
+    const existia = !!r;
+    if (!r) { r = JSON.parse(JSON.stringify(estado.novo)); lista.push(r); }
+    const antes = JSON.stringify(r);
+    fn(r);
+    if (existia && JSON.stringify(r) === antes) return r;   // nada mudou
+    r.atualizadaEm = agora();
+    r.rev = (r.rev || 0) + 1;
+    if (r.status !== 'rascunho') { r.status = 'rascunho'; r.erro = null; }
+    gravar(K.avaliacoes, lista);
+    return r;
+  }
+  function modeloAvaliacao(instr, grupo, avaliador) {
+    const g = lerGrupos().find(x => x.numero === grupo);
+    const notas = {};
+    folhas(instr).forEach(f => { notas[f.id] = null; });
+    return {
+      uid: novoId(), avaliador: avaliador, instrumento: instr, grupo: grupo,
+      titulo: g ? g.titulo : '', notas: notas, comentarios: '',
+      status: 'rascunho', criadaEm: agora(), atualizadaEm: agora(), rev: 0,
+      enviadaEm: null, linha: null, erro: null, chaveEnviada: null
+    };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Navegação                                                         */
+  /* ---------------------------------------------------------------- */
+  function ir(tela) {
+    estado.tela = tela;
+    render();
+    window.scrollTo(0, 0);
+    app.focus({ preventScroll: true });
+  }
+  function render() {
+    $$('[data-nav]').forEach(b => {
+      const atual = b.dataset.nav === estado.tela || (estado.tela === 'avaliar' && b.dataset.nav === 'inicio');
+      b.setAttribute('aria-current', atual ? 'page' : 'false');
+    });
+    const rod = $('#rodape');
+    if (estado.tela === 'lista') { app.innerHTML = telaLista(); rod.hidden = true; }
+    else if (estado.tela === 'avaliar') { app.innerHTML = telaAvaliar(); rod.hidden = false; atualizarTotais(); }
+    else { app.innerHTML = telaInicio(); rod.hidden = true; }
+    document.body.classList.toggle('com-rodape', estado.tela === 'avaliar');
+    atualizarAvisos();
+  }
+
+  function chip(r) {
+    if (!r) return '<span class="chip nao">Não iniciada</span>';
+    return `<span class="chip ${r.status}">${STATUS[r.status]}</span>`;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Tela inicial                                                      */
+  /* ---------------------------------------------------------------- */
+  function acharRegistro(nome, instr, num, avs) {
+    const ch = chaveAvaliador(nome) + '|' + instr + '|' + num;
+    return (avs || lerAvaliacoes()).find(a => chaveDe(a) === ch) || null;
+  }
+  function rotuloBotao(r) {
+    if (!r) return 'Avaliar';
+    if (r.status === 'rascunho') return 'Continuar avaliação';
+    return 'Abrir avaliação';
+  }
+  function resumoGrupo(r, instr) {
+    return chip(r) + (r ? ` <span class="av-meta">Total ${fmt(totalCent(r))} de ${fmt(maxTotal(instr))}</span>` : '');
+  }
+
+  function telaInicio() {
+    const nome = ler(K.avaliador, '');
+    const instr = ler(K.instrumento, 'apresentacao');
+    const grupos = lerGrupos().slice().sort((a, b) => a.numero - b.numero);
+    const avs = lerAvaliacoes();
+    const opcoes = Object.keys(CRITERIOS).map(k => `
+      <label class="opcao"><input type="radio" name="instrumento" value="${k}" ${k === instr ? 'checked' : ''}>
+        <span>${esc(CRITERIOS[k].nome)}<small>total ${fmt(maxTotal(k))}</small></span></label>`).join('');
+    const itens = grupos.map(g => {
+      const r = acharRegistro(nome, instr, g.numero, avs);
+      return `<li class="grupo" data-grupo="${g.numero}">
+        <span class="grupo-num">Grupo ${g.numero}</span>
+        <span class="grupo-tit">${esc(g.titulo || 'Sem título')}</span>
+        ${g.integrantes ? `<span class="grupo-int">${esc(g.integrantes)}</span>` : ''}
+        <div class="grupo-status">${resumoGrupo(r, instr)}</div>
+        <div class="fila-botoes">
+          <button type="button" class="btn primario" data-acao="avaliar-grupo" data-num="${g.numero}">${rotuloBotao(r)}</button>
+          <button type="button" class="btn pequeno" data-acao="editar-grupo" data-num="${g.numero}">Editar grupo</button>
+          <button type="button" class="btn pequeno perigo" data-acao="excluir-grupo" data-num="${g.numero}">Excluir grupo</button>
+        </div></li>`;
+    }).join('');
+    return `
+      <h1>Avaliar</h1>
+      <section class="card">
+        <label for="nome">Seu nome (avaliador)</label>
+        <input type="text" id="nome" maxlength="${LIM.avaliador}" autocomplete="name" value="${esc(nome)}" aria-describedby="nome-dica">
+        <p class="dica" id="nome-dica">Fica guardado neste aparelho. Use sempre o mesmo nome: ele identifica a sua linha na planilha.</p>
+      </section>
+      <section class="card">
+        <fieldset><legend>Instrumento</legend><div class="opcoes">${opcoes}</div></fieldset>
+      </section>
+      <section class="card" aria-labelledby="tit-grupos">
+        <h2 id="tit-grupos" style="margin-top:0">Grupos</h2>
+        ${grupos.length ? `<ul class="lista">${itens}</ul>` : '<p class="dica">Nenhum grupo cadastrado ainda. Cadastre abaixo.</p>'}
+        <details id="det-grupo" ${grupos.length ? '' : 'open'} style="margin-top:14px">
+          <summary class="btn" style="width:100%">+ Cadastrar grupo</summary>
+          <form id="form-grupo" class="card" novalidate>
+            <label for="g-numero">Número do grupo</label>
+            <input type="text" id="g-numero" name="numero" inputmode="numeric" pattern="[0-9]*" maxlength="3" required>
+            <label for="g-titulo" style="margin-top:12px">Título do caso</label>
+            <input type="text" id="g-titulo" name="titulo" maxlength="${LIM.titulo}" aria-describedby="g-sigilo">
+            <label for="g-integrantes" style="margin-top:12px">Integrantes</label>
+            <textarea id="g-integrantes" name="integrantes" maxlength="${LIM.integrantes}" rows="3" aria-describedby="g-sigilo g-int-dica"></textarea>
+            <p class="dica" id="g-int-dica">Os integrantes ficam só neste aparelho (aparecem na impressão), não vão para a planilha.</p>
+            <p class="dica" id="g-sigilo">Não escreva nome, iniciais ou qualquer dado que identifique o paciente.</p>
+            <p class="msg" id="g-msg" role="alert"></p>
+            <div class="fila-botoes">
+              <button type="submit" class="btn primario" id="g-salvar">Salvar grupo</button>
+              <button type="button" class="btn" data-acao="cancelar-grupo" id="g-cancelar" hidden>Cancelar edição</button>
+            </div>
+          </form>
+        </details>
+      </section>`;
+  }
+
+  /** Atualiza só os rótulos de status dos grupos (sem recriar os botões). */
+  function atualizarStatusGrupos() {
+    const nome = ler(K.avaliador, '');
+    const instr = ler(K.instrumento, 'apresentacao');
+    const avs = lerAvaliacoes();
+    $$('.grupo[data-grupo]').forEach(li => {
+      const r = acharRegistro(nome, instr, Number(li.dataset.grupo), avs);
+      $('.grupo-status', li).innerHTML = resumoGrupo(r, instr);
+      $('[data-acao="avaliar-grupo"]', li).textContent = rotuloBotao(r);
+    });
+  }
+
+  function salvarGrupo(form) {
+    const msg = $('#g-msg');
+    const num = Number(form.numero.value.trim());
+    const editando = form.dataset.editando ? Number(form.dataset.editando) : null;
+    if (!Number.isInteger(num) || num < 1 || num > 999) {
+      msg.textContent = 'Digite um número de grupo inteiro, de 1 a 999.';
+      form.numero.setAttribute('aria-invalid', 'true');
+      form.numero.focus();
+      return;
+    }
+    const grupos = lerGrupos();
+    if (!editando && grupos.some(g => g.numero === num)) {
+      msg.textContent = `O grupo ${num} já está cadastrado. Use "Editar grupo" na lista.`;
+      form.numero.focus();
+      return;
+    }
+    const dados = { numero: num, titulo: limpar(form.titulo.value, LIM.titulo), integrantes: limpar(form.integrantes.value, LIM.integrantes) };
+    if (editando) {
+      const g = grupos.find(x => x.numero === editando);
+      if (g) Object.assign(g, dados);
+    } else {
+      grupos.push(dados);
+    }
+    gravar(K.grupos, grupos);
+    toast(editando ? `Grupo ${num} atualizado.` : `Grupo ${num} cadastrado.`);
+    render();
+  }
+
+  function editarGrupo(num) {
+    const g = lerGrupos().find(x => x.numero === num);
+    if (!g) return;
+    const f = $('#form-grupo');
+    $('#det-grupo').open = true;
+    f.dataset.editando = String(num);
+    f.numero.value = g.numero;
+    f.numero.readOnly = true;
+    f.titulo.value = g.titulo || '';
+    f.integrantes.value = g.integrantes || '';
+    $('#g-salvar').textContent = 'Salvar alterações';
+    $('#g-cancelar').hidden = false;
+    f.titulo.focus();
+    f.scrollIntoView({ block: 'center' });
+  }
+
+  function excluirGrupo(num) {
+    if (!confirm(`Excluir o grupo ${num} da lista deste aparelho?\n\nAs avaliações já feitas para ele não são apagadas.`)) return;
+    gravar(K.grupos, lerGrupos().filter(g => g.numero !== num));
+    toast(`Grupo ${num} excluído da lista.`);
+    render();
+  }
+
+  function abrirParaGrupo(num) {
+    const nome = limpar(ler(K.avaliador, ''), LIM.avaliador);
+    if (!chaveAvaliador(nome)) {
+      alert('Digite seu nome antes de avaliar.');
+      $('#nome').focus();
+      return;
+    }
+    const instr = ler(K.instrumento, 'apresentacao');
+    const existente = acharRegistro(nome, instr, num);
+    if (existente) abrirAvaliacao(existente.uid);
+    else {
+      const m = modeloAvaliacao(instr, num, nome);
+      abrirAvaliacao(m.uid, m);
+    }
+  }
+
+  function abrirAvaliacao(uid, novo) {
+    estado.uid = uid;
+    estado.novo = novo || null;
+    estado.invalidos = new Set();
+    ir('avaliar');
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Tela de avaliação                                                 */
+  /* ---------------------------------------------------------------- */
+  function cartaoFolha(f, r, sub) {
+    const v = r.notas[f.id];
+    const atalhos = ATALHOS.map(p => {
+      const val = pct(f.maxC, p);
+      return `<button type="button" data-acao="pct" data-id="${f.id}" data-pct="${p}" aria-pressed="false"
+                aria-label="${p}%: ${fmt(val)} em ${esc(f.nome)}"><b>${p}%</b><small>${fmt(val)}</small></button>`;
+    }).join('');
+    return `
+      <div class="crit${sub ? ' sub' : ''}" id="card-${f.id}">
+        <div class="crit-topo">
+          <label for="n-${f.id}">${esc(f.nome)}</label>
+          <span class="max">máx. ${fmt(f.maxC)}</span>
+        </div>
+        ${f.descricao ? `<p class="desc" id="d-${f.id}">${esc(f.descricao)}</p>` : ''}
+        <div class="linha-nota">
+          <input type="text" class="nota" id="n-${f.id}" data-id="${f.id}" inputmode="decimal" autocomplete="off"
+                 enterkeyhint="next" placeholder="0,00" value="${temNota(v) ? fmt(v) : ''}"
+                 aria-describedby="m-${f.id}${f.descricao ? ' d-' + f.id : ''}">
+          <span>de ${fmt(f.maxC)}</span>
+        </div>
+        <div class="atalhos" role="group" aria-label="Atalhos de nota para ${esc(f.nome)}">${atalhos}</div>
+        <p class="msg" id="m-${f.id}" aria-live="polite"></p>
+      </div>`;
+  }
+
+  function telaAvaliar() {
+    const r = registroAtual();
+    if (!r) { estado.tela = 'inicio'; return telaInicio(); }
+    const cfg = CRITERIOS[r.instrumento];
+    const grupos = lerGrupos().slice().sort((a, b) => a.numero - b.numero);
+    if (r.grupo && !grupos.some(g => g.numero === r.grupo)) grupos.push({ numero: r.grupo, titulo: '' });
+    const opcoesGrupo = ['<option value="">Escolha o grupo</option>'].concat(grupos.map(g =>
+      `<option value="${g.numero}" ${g.numero === r.grupo ? 'selected' : ''}>Grupo ${g.numero}${g.titulo ? ' · ' + esc(g.titulo) : ''}</option>`)).join('');
+    const fs = folhas(r.instrumento);
+
+    const blocos = cfg.blocos.map((b, bi) => {
+      const cards = b.criterios.map(c => {
+        if (c.subcriterios && c.subcriterios.length) {
+          const subs = fs.filter(f => f.pai && f.pai.id === c.id).map(f => cartaoFolha(f, r, true)).join('');
+          return `<div class="crit pai" role="group" aria-labelledby="h-${c.id}">
+              <div class="crit-topo"><h3 id="h-${c.id}">${esc(c.nome)}</h3>
+                <span class="max">soma <b id="s-${c.id}">0,00</b> de ${fmt(cent(c.maximo))}</span></div>
+              ${c.descricao ? `<p class="desc">${esc(c.descricao)}</p>` : ''}
+              ${subs}</div>`;
+        }
+        return cartaoFolha(fs.find(f => f.id === c.id), r, false);
+      }).join('');
+      return `<section aria-labelledby="b-${bi}">
+          <h2 id="b-${bi}">${esc(b.nome)} <span class="max">máx. ${fmt(cent(b.maximo !== undefined ? b.maximo : 0) || fs.filter(f => f.bloco === bi).reduce((a, f) => a + f.maxC, 0))}</span></h2>
+          ${cards}</section>`;
+    }).join('');
+
+    const info = r.status === 'enviada'
+      ? `<p class="dica">Enviada em ${dataBR(r.enviadaEm)}${r.linha ? ' (linha ' + r.linha + ' da planilha)' : ''}. Se alterar algo, finalize de novo para atualizar a mesma linha.</p>`
+      : (r.status === 'pendente' ? `<p class="dica">Finalizada e aguardando envio.${r.erro ? ' Último erro: ' + esc(r.erro) : ''}</p>` : '');
+
+    return `
+      <div class="fila-botoes" style="margin-top:0"><button type="button" class="btn pequeno" data-acao="voltar">← Voltar</button></div>
+      <h1>${esc(cfg.nome)}</h1>
+      <section class="card">
+        <p style="margin:0">Avaliador: <strong>${esc(r.avaliador)}</strong> · ${chip(r)}</p>
+        ${info}
+        <label for="av-grupo" style="margin-top:12px">Grupo</label>
+        <select id="av-grupo">${opcoesGrupo}</select>
+        <label for="av-titulo" style="margin-top:12px">Título do caso</label>
+        <input type="text" id="av-titulo" maxlength="${LIM.titulo}" value="${esc(r.titulo)}" aria-describedby="av-sigilo">
+        <p class="dica" id="av-sigilo">Sem dados do paciente (nome, iniciais, registro, leito).</p>
+      </section>
+      <p class="dica">Digite a nota (passo de 0,05) ou toque num atalho. A nota nunca passa do máximo do critério. Tudo é salvo automaticamente neste aparelho.</p>
+      ${blocos}
+      <section class="card">
+        <label for="av-com">Comentários</label>
+        <textarea id="av-com" maxlength="${LIM.comentarios}" rows="5" aria-describedby="av-com-dica">${esc(r.comentarios)}</textarea>
+        <p class="dica" id="av-com-dica">Opcional. Não registre dados que identifiquem pacientes.</p>
+      </section>
+      <div class="fila-botoes">
+        <button type="button" class="btn" data-acao="salvar-rascunho">Salvar rascunho</button>
+        <button type="button" class="btn destaque" data-acao="finalizar">Finalizar e enviar</button>
+        <button type="button" class="btn" data-acao="imprimir" data-uid="${r.uid}">Imprimir / PDF</button>
+      </div>`;
+  }
+
+  function atualizarTotais() {
+    const r = registroAtual();
+    if (!r) return;
+    const cfg = CRITERIOS[r.instrumento];
+    const fs = folhas(r.instrumento);
+    cfg.blocos.forEach(b => b.criterios.forEach(c => {
+      if (c.subcriterios && c.subcriterios.length) {
+        const el = $('#s-' + c.id);
+        if (el) el.textContent = fmt(c.subcriterios.reduce((a, s) => a + (r.notas[s.id] || 0), 0));
+      }
+    }));
+    fs.forEach(f => {
+      const card = $('#card-' + f.id);
+      if (!card) return;
+      const v = r.notas[f.id];
+      card.classList.toggle('feito', temNota(v));
+      card.classList.toggle('invalido', estado.invalidos.has(f.id));
+      $$('[data-pct]', card).forEach(b => b.setAttribute('aria-pressed', String(temNota(v) && v === pct(f.maxC, Number(b.dataset.pct)))));
+    });
+    const partes = cfg.blocos.length > 1
+      ? cfg.blocos.map((b, i) => `<span><span class="rot">${esc(b.nome)}</span> <b>${fmt(blocoCent(r, i))}</b> / ${fmt(fs.filter(f => f.bloco === i).reduce((a, f) => a + f.maxC, 0))}</span>`).join('')
+      : '';
+    const feitos = fs.filter(f => temNota(r.notas[f.id])).length;
+    $('#rodape').innerHTML = `
+      ${partes ? `<div class="rod-blocos">${partes}</div>` : ''}
+      <div class="rod-total">Total <strong>${fmt(totalCent(r))}</strong> de ${fmt(maxTotal(r.instrumento))}</div>
+      <div class="rod-cont">${feitos} de ${fs.length} critérios preenchidos</div>`;
+  }
+
+  function aoDigitarNota(input) {
+    const r = registroAtual();
+    const f = folha(r.instrumento, input.dataset.id);
+    const res = lerCampo(input.value);
+    const msg = $('#m-' + f.id);
+    let valor = null, texto = '', invalido = false;
+    estado.invalidos.delete(f.id);
+    if (res.erro) { estado.invalidos.add(f.id); texto = res.erro; invalido = true; }
+    else if (!res.vazio) {
+      valor = ajustar(res.c, f.maxC);
+      if (res.c > f.maxC) { texto = `Acima do máximo: a nota será ${fmt(f.maxC)}.`; invalido = true; }
+    }
+    msg.textContent = texto;
+    input.setAttribute('aria-invalid', String(invalido));
+    atualizarRegistro(x => { x.notas[f.id] = valor; });
+    atualizarTotais();
+  }
+
+  function normalizarCampo(input) {
+    const r = registroAtual();
+    if (!r) return;
+    const f = folha(r.instrumento, input.dataset.id);
+    if (!f) return;
+    const res = lerCampo(input.value);
+    if (res.erro || res.vazio) return;
+    const v = ajustar(res.c, f.maxC);
+    const msg = $('#m-' + f.id);
+    if (res.c > f.maxC) msg.textContent = `Ajustada para o máximo (${fmt(f.maxC)}).`;
+    else if (v !== res.c || !res.exato) msg.textContent = `Arredondada para ${fmt(v)} (passo de 0,05).`;
+    else msg.textContent = '';
+    input.value = fmt(v);
+    input.removeAttribute('aria-invalid');
+  }
+
+  function aplicarAtalho(id, p) {
+    const r = registroAtual();
+    const f = folha(r.instrumento, id);
+    const v = pct(f.maxC, p);
+    const input = $('#n-' + id);
+    input.value = fmt(v);
+    input.removeAttribute('aria-invalid');
+    $('#m-' + id).textContent = '';
+    estado.invalidos.delete(id);
+    atualizarRegistro(x => { x.notas[id] = v; });
+    atualizarTotais();
+  }
+
+  function trocarGrupo(select) {
+    const r = registroAtual();
+    const novo = select.value ? Number(select.value) : null;
+    if (novo === r.grupo) return;
+    if (novo) {
+      const ch = chaveAvaliador(r.avaliador) + '|' + r.instrumento + '|' + novo;
+      const outro = lerAvaliacoes().find(a => a.uid !== r.uid && chaveDe(a) === ch);
+      if (outro) {
+        alert(`Você já tem uma avaliação do grupo ${novo} neste instrumento. Abra-a em "Minhas avaliações".`);
+        select.value = r.grupo || '';
+        return;
+      }
+    }
+    if (r.chaveEnviada && !confirm(`Esta avaliação já foi enviada como grupo ${r.grupo}. Se trocar o grupo, a linha antiga continua na planilha ` +
+        `(peça à coordenação para apagá-la). Trocar mesmo assim?`)) {
+      select.value = r.grupo || '';
+      return;
+    }
+    atualizarRegistro(x => {
+      x.grupo = novo;
+      if (!x.titulo) { const g = lerGrupos().find(y => y.numero === novo); if (g) x.titulo = g.titulo; }
+    });
+    render();
+    $('#av-grupo').focus();
+  }
+
+  function salvarRascunho() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    atualizarRegistro(() => {});   // garante que o rascunho exista
+    toast('Rascunho salvo neste aparelho.');
+    ir('inicio');
+  }
+
+  async function finalizar() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const r = registroAtual();
+    const problemas = [];
+    if (!chaveAvaliador(r.avaliador)) problemas.push('nome do avaliador');
+    if (!r.grupo) problemas.push('grupo');
+    const falta = faltando(r);
+    falta.forEach(f => problemas.push(rotulo(f)));
+    if (problemas.length) {
+      alert('Antes de finalizar, preencha:\n\n• ' + problemas.join('\n• ') +
+            (falta.length ? '\n\n(Critério com nota zero deve ser preenchido com 0.)' : ''));
+      if (!r.grupo) $('#av-grupo').focus();
+      else if (falta.length) { const el = $('#n-' + falta[0].id); el.focus(); el.scrollIntoView({ block: 'center' }); }
+      return;
+    }
+    atualizarRegistro(() => {});
+    const lista = lerAvaliacoes();
+    const x = lista.find(a => a.uid === estado.uid);
+    x.status = 'pendente';
+    x.erro = null;
+    x.finalizadaEm = agora();
+    gravar(K.avaliacoes, lista);
+    toast('Avaliação finalizada. Enviando para a planilha…');
+    ir('inicio');
+    const ok = await enviarUm(x.uid);
+    const depois = lerAvaliacoes().find(a => a.uid === x.uid);
+    if (ok) toast(`Grupo ${x.grupo}: avaliação enviada para a planilha.`);
+    else toast(`Grupo ${x.grupo}: não foi possível enviar agora (${depois && depois.erro ? depois.erro : 'sem conexão'}). Fica pendente e será reenviada.`);
+    redesenharSeguro();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Envio e fila offline                                              */
+  /* ---------------------------------------------------------------- */
+  let enviando = false;
+
+  function montarPayload(r) {
+    const fs = folhas(r.instrumento);
+    return {
+      token: TOKEN,
+      instrumento: r.instrumento,
+      avaliador: r.avaliador,
+      grupo: r.grupo,
+      titulo: r.titulo,
+      criterios: fs.map(f => f.id),
+      notas: fs.map(f => r.notas[f.id] / 100),
+      total: totalCent(r) / 100,
+      comentarios: r.comentarios
+    };
+  }
+
+  async function enviarUm(uid) {
+    const r0 = lerAvaliacoes().find(a => a.uid === uid);
+    if (!r0 || r0.status !== 'pendente') return false;
+    const rev = r0.rev;
+    let resp = null, erro = null;
+    if (!urlOk()) erro = 'endereço da planilha não configurado';
+    else {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(montarPayload(r0)),
+          redirect: 'follow',
+          signal: ctrl.signal
+        });
+        const txt = await res.text();
+        try { resp = JSON.parse(txt); } catch (e) { erro = 'resposta inesperada do servidor'; }
+      } catch (e) {
+        erro = navigator.onLine === false ? 'sem internet' : 'falha de conexão com a planilha';
+      } finally { clearTimeout(t); }
+    }
+    const lista = lerAvaliacoes();
+    const r = lista.find(a => a.uid === uid);
+    if (!r || r.rev !== rev || r.status !== 'pendente') return false;   // foi alterada durante o envio
+    r.ultimaTentativa = agora();
+    if (resp && resp.ok) {
+      r.status = 'enviada';
+      r.enviadaEm = agora();
+      r.linha = resp.linha || null;
+      r.erro = null;
+      r.chaveEnviada = chaveDe(r);
+    } else {
+      r.erro = erro || (resp && resp.erro) || 'falha no envio';
+      r.tentativas = (r.tentativas || 0) + 1;
+    }
+    gravar(K.avaliacoes, lista);
+    atualizarAvisos();
+    return !!(resp && resp.ok);
+  }
+
+  async function enviarPendentes(manual) {
+    if (enviando) return;
+    const pend = lerAvaliacoes().filter(a => a.status === 'pendente');
+    if (!pend.length) { if (manual) toast('Não há avaliações pendentes.'); return; }
+    if (!urlOk()) { if (manual) alert('O endereço da planilha (SCRIPT_URL) não foi configurado no index.html.'); return; }
+    if (!manual && navigator.onLine === false) return;
+    enviando = true;
+    atualizarAvisos();
+    let ok = 0;
+    for (const p of pend) { if (await enviarUm(p.uid)) ok++; }
+    enviando = false;
+    const falhas = pend.length - ok;
+    if (manual || ok) toast(falhas ? `${ok} enviada(s), ${falhas} ainda pendente(s).` : `${ok} avaliação(ões) enviada(s) para a planilha.`);
+    redesenharSeguro();
+  }
+
+  /** Redesenha a tela atual sem atrapalhar quem está digitando uma avaliação. */
+  function redesenharSeguro() {
+    if (estado.tela === 'avaliar') { atualizarAvisos(); return; }
+    if (estado.tela === 'inicio') { atualizarStatusGrupos(); atualizarAvisos(); return; }
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+
+  function atualizarAvisos() {
+    const avs = lerAvaliacoes();
+    const n = avs.filter(a => a.status === 'pendente').length;
+    let html = '';
+    if (CONFIG.erros.length) html += `<div class="aviso erro"><span>Erro na configuração dos critérios: ${esc(CONFIG.erros.join(' '))}</span></div>`;
+    if (!urlOk()) html += '<div class="aviso erro"><span>Planilha não configurada (SCRIPT_URL). As avaliações ficam só neste aparelho.</span></div>';
+    if (navigator.onLine === false) html += '<div class="aviso info"><span>Sem internet. Pode continuar avaliando: tudo fica salvo neste aparelho e é enviado quando a conexão voltar.</span></div>';
+    if (n) html += `<div class="aviso atencao"><span><strong>${n}</strong> avaliação(ões) finalizada(s) ainda não enviada(s).</span>
+      <button type="button" class="btn pequeno" data-acao="enviar-pendentes" ${enviando ? 'disabled' : ''}>${enviando ? 'Enviando…' : 'Enviar pendentes'}</button></div>`;
+    $('#avisos').innerHTML = html;
+    $('#badge').textContent = avs.length ? String(avs.length) : '';
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Tela "Minhas avaliações"                                          */
+  /* ---------------------------------------------------------------- */
+  function telaLista() {
+    const avs = lerAvaliacoes().slice().sort((a, b) => (b.atualizadaEm || '').localeCompare(a.atualizadaEm || ''));
+    const n = { rascunho: 0, pendente: 0, enviada: 0 };
+    avs.forEach(a => { n[a.status] = (n[a.status] || 0) + 1; });
+    const itens = avs.map(r => {
+      const fs = folhas(r.instrumento);
+      const feitos = fs.filter(f => temNota(r.notas[f.id])).length;
+      return `<li class="av">
+        <div class="av-tit">${r.grupo ? 'Grupo ' + r.grupo : 'Grupo não escolhido'} · ${esc(CRITERIOS[r.instrumento].nome)}</div>
+        ${r.titulo ? `<div>${esc(r.titulo)}</div>` : ''}
+        <div>${chip(r)} <span class="av-meta">Total <strong>${fmt(totalCent(r))}</strong> de ${fmt(maxTotal(r.instrumento))} · ${feitos}/${fs.length} critérios</span></div>
+        <div class="av-meta">Avaliador: ${esc(r.avaliador)} · alterada em ${dataBR(r.atualizadaEm)}${r.enviadaEm ? ' · enviada em ' + dataBR(r.enviadaEm) + (r.linha ? ' (linha ' + r.linha + ')' : '') : ''}</div>
+        ${r.status === 'pendente' && r.erro ? `<p class="av-erro">Último erro: ${esc(r.erro)}</p>` : ''}
+        <div class="fila-botoes">
+          <button type="button" class="btn pequeno" data-acao="editar" data-uid="${r.uid}">Editar</button>
+          <button type="button" class="btn pequeno" data-acao="duplicar" data-uid="${r.uid}">Duplicar</button>
+          <button type="button" class="btn pequeno" data-acao="imprimir" data-uid="${r.uid}">Imprimir / PDF</button>
+          ${r.status === 'enviada' ? `<button type="button" class="btn pequeno" data-acao="reenviar" data-uid="${r.uid}">Reenviar</button>` : ''}
+          ${r.status === 'pendente' ? `<button type="button" class="btn pequeno" data-acao="reenviar" data-uid="${r.uid}">Enviar agora</button>` : ''}
+          <button type="button" class="btn pequeno perigo" data-acao="excluir" data-uid="${r.uid}">Excluir</button>
+        </div></li>`;
+    }).join('');
+    const verif = CONFIG.linhas.map(l => `<li><span class="${l.ok ? 'ok' : 'falha'}">${l.ok ? '✓' : '✗'}</span> ${esc(l.texto)}</li>`).join('');
+    return `
+      <h1>Minhas avaliações</h1>
+      <p class="dica">${avs.length} neste aparelho: ${n.rascunho} rascunho(s), ${n.pendente} pendente(s), ${n.enviada} enviada(s).</p>
+      ${n.pendente ? '<div class="fila-botoes"><button type="button" class="btn destaque" data-acao="enviar-pendentes">Enviar pendentes</button></div>' : ''}
+      ${avs.length ? `<ul class="lista" style="margin-top:12px">${itens}</ul>` : '<p class="card">Nenhuma avaliação neste aparelho ainda.</p>'}
+      <section class="card">
+        <h2 style="margin-top:0">Cópia de segurança</h2>
+        <p class="dica">Baixe as avaliações deste aparelho. O CSV abre no Excel ou no Planilhas Google; o JSON guarda tudo.</p>
+        <div class="fila-botoes">
+          <button type="button" class="btn" data-acao="baixar-csv" ${avs.length ? '' : 'disabled'}>Baixar CSV</button>
+          <button type="button" class="btn" data-acao="baixar-json" ${avs.length ? '' : 'disabled'}>Baixar JSON</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2 style="margin-top:0">Verificação dos instrumentos</h2>
+        <ul class="verif">${verif}</ul>
+        <p class="dica">Planilha: ${urlOk() ? 'endereço configurado.' : 'endereço NÃO configurado.'}</p>
+      </section>
+      <section class="card">
+        <h2 style="margin-top:0">Dados deste aparelho</h2>
+        <p class="dica">Apaga avaliações, grupos e o nome guardado. O que já foi enviado continua na planilha.</p>
+        <div class="fila-botoes"><button type="button" class="btn perigo" data-acao="limpar">Limpar dados do aparelho</button></div>
+      </section>`;
+  }
+
+  function duplicar(uid) {
+    const src = lerAvaliacoes().find(a => a.uid === uid);
+    if (!src) return;
+    const nome = limpar(ler(K.avaliador, ''), LIM.avaliador) || src.avaliador;
+    const copia = modeloAvaliacao(src.instrumento, null, nome);
+    copia.notas = Object.assign({}, src.notas);
+    copia.rev = 1;
+    const lista = lerAvaliacoes();
+    lista.push(copia);
+    gravar(K.avaliacoes, lista);
+    toast('Cópia criada como rascunho. Escolha o grupo.');
+    abrirAvaliacao(copia.uid);
+    setTimeout(() => { const s = $('#av-grupo'); if (s) s.focus(); }, 50);
+  }
+
+  function excluir(uid) {
+    const r = lerAvaliacoes().find(a => a.uid === uid);
+    if (!r) return;
+    const desc = `${r.grupo ? 'grupo ' + r.grupo : 'sem grupo'} · ${CRITERIOS[r.instrumento].nome}`;
+    const extra = r.status === 'enviada'
+      ? 'Isto apaga só deste aparelho. A linha na planilha continua.'
+      : 'Esta avaliação NÃO foi enviada para a planilha e será perdida.';
+    if (!confirm(`Excluir a avaliação (${desc})?\n\n${extra}`)) return;
+    gravar(K.avaliacoes, lerAvaliacoes().filter(a => a.uid !== uid));
+    toast('Avaliação excluída deste aparelho.');
+    render();
+  }
+
+  async function reenviar(uid) {
+    const lista = lerAvaliacoes();
+    const r = lista.find(a => a.uid === uid);
+    if (!r) return;
+    if (faltando(r).length || !r.grupo) { alert('Esta avaliação tem critérios em branco. Abra em "Editar" e finalize.'); return; }
+    r.status = 'pendente';
+    r.erro = null;
+    gravar(K.avaliacoes, lista);
+    render();
+    const ok = await enviarUm(uid);
+    const d = lerAvaliacoes().find(a => a.uid === uid);
+    toast(ok ? 'Enviada. A mesma linha da planilha foi atualizada.' : `Não foi possível enviar (${d && d.erro ? d.erro : 'erro'}). Fica pendente.`);
+    redesenharSeguro();
+  }
+
+  function limparTudo() {
+    const avs = lerAvaliacoes();
+    const naoEnviadas = avs.filter(a => a.status !== 'enviada').length;
+    if (!confirm('Apagar TODOS os dados deste aparelho (avaliações, grupos e nome)?')) return;
+    if (naoEnviadas && !confirm(`Atenção: ${naoEnviadas} avaliação(ões) ainda NÃO foram enviadas e serão perdidas. ` +
+        'Sugestão: cancele e baixe o JSON antes. Apagar mesmo assim?')) return;
+    Object.values(K).forEach(k => localStorage.removeItem(k));
+    toast('Dados do aparelho apagados.');
+    ir('inicio');
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Exportação                                                        */
+  /* ---------------------------------------------------------------- */
+  function baixar(nome, conteudo, tipo) {
+    const blob = new Blob([conteudo], { type: tipo });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+  const hoje = () => new Date().toISOString().slice(0, 10);
+
+  function celula(v) {
+    let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;   // evita virar fórmula no Excel
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  const fmtCsv = c => (temNota(c) ? fmt(c) : '');
+
+  function gerarCSV() {
+    const ins = Object.keys(CRITERIOS);
+    const cab = ['ID planilha', 'Avaliador', 'Instrumento', 'Grupo', 'Título', 'Status', 'Total', 'Máximo']
+      .concat(...ins.map(k => folhas(k).map(f => CRITERIOS[k].nome + ' · ' + rotulo(f))))
+      .concat(['Comentários', 'Criada em', 'Alterada em', 'Enviada em', 'Linha na planilha']);
+    const linhas = lerAvaliacoes().map(r => [
+      chaveDe(r), r.avaliador, CRITERIOS[r.instrumento].nome, r.grupo || '', r.titulo, STATUS[r.status],
+      fmt(totalCent(r)), fmt(maxTotal(r.instrumento))
+    ].concat(...ins.map(k => folhas(k).map(f => (r.instrumento === k ? fmtCsv(r.notas[f.id]) : ''))))
+      .concat([r.comentarios, dataBR(r.criadaEm), dataBR(r.atualizadaEm), dataBR(r.enviadaEm), r.linha || '']));
+    return '﻿' + [cab].concat(linhas).map(l => l.map(celula).join(';')).join('\r\n');
+  }
+
+  function gerarJSON() {
+    return JSON.stringify({
+      exportadoEm: agora(), disciplina: DISCIPLINA, avaliador: ler(K.avaliador, ''),
+      grupos: lerGrupos(), avaliacoes: lerAvaliacoes(), criterios: CRITERIOS
+    }, null, 2);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Impressão                                                         */
+  /* ---------------------------------------------------------------- */
+  function imprimir(uid) {
+    const r = lerAvaliacoes().find(a => a.uid === uid) || (estado.novo && estado.novo.uid === uid ? estado.novo : null);
+    if (!r) return;
+    const cfg = CRITERIOS[r.instrumento];
+    const g = lerGrupos().find(x => x.numero === r.grupo);
+    const fs = folhas(r.instrumento);
+    let linhas = '';
+    cfg.blocos.forEach((b, bi) => {
+      if (cfg.blocos.length > 1 || b.nome !== cfg.nome) {
+        linhas += `<tr class="bloco"><td>${esc(b.nome)}</td><td class="n">${fmt(fs.filter(f => f.bloco === bi).reduce((a, f) => a + f.maxC, 0))}</td><td class="n">${fmt(blocoCent(r, bi))}</td></tr>`;
+      }
+      b.criterios.forEach(c => {
+        if (c.subcriterios && c.subcriterios.length) {
+          const soma = c.subcriterios.reduce((a, s) => a + (r.notas[s.id] || 0), 0);
+          linhas += `<tr><td>${esc(c.nome)}</td><td class="n">${fmt(cent(c.maximo))}</td><td class="n">${fmt(soma)}</td></tr>`;
+          c.subcriterios.forEach(s => {
+            linhas += `<tr class="sub"><td>${esc(s.nome)}</td><td class="n">${fmt(cent(s.maximo))}</td><td class="n">${fmt(r.notas[s.id])}</td></tr>`;
+          });
+        } else {
+          linhas += `<tr><td>${esc(c.nome)}</td><td class="n">${fmt(cent(c.maximo))}</td><td class="n">${fmt(r.notas[c.id])}</td></tr>`;
+        }
+      });
+    });
+    linhas += `<tr class="total"><td>Total</td><td class="n">${fmt(maxTotal(r.instrumento))}</td><td class="n">${fmt(totalCent(r))}</td></tr>`;
+    const falta = faltando(r).length;
+    $('#impressao').innerHTML = `
+      <h1>${esc(cfg.nome)}</h1>
+      <p class="sub">${esc(DISCIPLINA)}</p>
+      <dl>
+        <dt>Grupo</dt><dd>${r.grupo || '—'}</dd>
+        <dt>Título</dt><dd>${esc(r.titulo) || '—'}</dd>
+        <dt>Integrantes</dt><dd>${g && g.integrantes ? esc(g.integrantes) : '—'}</dd>
+        <dt>Avaliador</dt><dd>${esc(r.avaliador)}</dd>
+        <dt>Situação</dt><dd>${STATUS[r.status]}${r.enviadaEm ? ' em ' + dataBR(r.enviadaEm) : ''}${falta ? ` · ${falta} critério(s) em branco` : ''}</dd>
+      </dl>
+      <table><thead><tr><th>Critério</th><th class="n">Máximo</th><th class="n">Nota</th></tr></thead><tbody>${linhas}</tbody></table>
+      <p style="margin:10px 0 4px"><strong>Comentários</strong></p>
+      <div class="coment">${esc(r.comentarios)}</div>
+      <div class="assin">Assinatura do avaliador</div>
+      <p class="rodape-imp">Impresso em ${dataBR(agora())} · ferramenta de avaliação ${esc(DISCIPLINA)}</p>`;
+    document.body.classList.add('imprimindo');
+    window.print();
+  }
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('imprimindo');
+    $('#impressao').innerHTML = '';
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Toast                                                             */
+  /* ---------------------------------------------------------------- */
+  let toastT;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('vis');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('vis'), 4500);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Eventos                                                           */
+  /* ---------------------------------------------------------------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-acao]');
+    if (!b || b.disabled) return;
+    const num = b.dataset.num ? Number(b.dataset.num) : null;
+    const uid = b.dataset.uid;
+    switch (b.dataset.acao) {
+      case 'nav': ir(b.dataset.nav); break;
+      case 'voltar': ir('inicio'); break;
+      case 'avaliar-grupo': abrirParaGrupo(num); break;
+      case 'editar-grupo': editarGrupo(num); break;
+      case 'excluir-grupo': excluirGrupo(num); break;
+      case 'cancelar-grupo': render(); break;
+      case 'pct': aplicarAtalho(b.dataset.id, Number(b.dataset.pct)); break;
+      case 'salvar-rascunho': salvarRascunho(); break;
+      case 'finalizar': finalizar(); break;
+      case 'imprimir': imprimir(uid); break;
+      case 'editar': abrirAvaliacao(uid); break;
+      case 'duplicar': duplicar(uid); break;
+      case 'excluir': excluir(uid); break;
+      case 'reenviar': reenviar(uid); break;
+      case 'enviar-pendentes': enviarPendentes(true); break;
+      case 'baixar-csv': baixar(`avaliacoes-DE363-${hoje()}.csv`, gerarCSV(), 'text/csv;charset=utf-8'); break;
+      case 'baixar-json': baixar(`avaliacoes-DE363-${hoje()}.json`, gerarJSON(), 'application/json'); break;
+      case 'limpar': limparTudo(); break;
+    }
+  });
+
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.classList.contains('nota')) aoDigitarNota(t);
+    else if (t.id === 'nome') { gravar(K.avaliador, t.value.slice(0, LIM.avaliador)); atualizarStatusGrupos(); }
+    else if (t.id === 'av-titulo') atualizarRegistro(r => { r.titulo = limpar(t.value, LIM.titulo); });
+    else if (t.id === 'av-com') atualizarRegistro(r => { r.comentarios = t.value.slice(0, LIM.comentarios); });
+    else if (t.id === 'g-numero') { t.removeAttribute('aria-invalid'); $('#g-msg').textContent = ''; }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.name === 'instrumento') { gravar(K.instrumento, t.value); atualizarStatusGrupos(); }
+    else if (t.id === 'av-grupo') trocarGrupo(t);
+    else if (t.id === 'nome') gravar(K.avaliador, limpar(t.value, LIM.avaliador));
+  });
+
+  document.addEventListener('focusout', e => {
+    if (e.target.classList && e.target.classList.contains('nota')) normalizarCampo(e.target);
+  });
+
+  // Enter num campo de nota passa para o próximo
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('nota')) {
+      e.preventDefault();
+      const campos = $$('.nota');
+      const i = campos.indexOf(e.target);
+      if (campos[i + 1]) campos[i + 1].focus(); else e.target.blur();
+    }
+  });
+
+  document.addEventListener('submit', e => {
+    if (e.target.id === 'form-grupo') { e.preventDefault(); salvarGrupo(e.target); }
+  });
+
+  // Reenvio automático
+  window.addEventListener('online', () => { atualizarAvisos(); toast('Conexão de volta. Enviando pendentes…'); enviarPendentes(false); });
+  window.addEventListener('offline', atualizarAvisos);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') enviarPendentes(false); });
+  setInterval(() => enviarPendentes(false), 60000);
+
+  // Outra aba do mesmo aparelho alterou os dados
+  window.addEventListener('storage', () => redesenharSeguro());
+
+  /* ---------------------------------------------------------------- */
+  /* Início                                                            */
+  /* ---------------------------------------------------------------- */
+  $('#disciplina').textContent = DISCIPLINA;
+  render();
+  setTimeout(() => enviarPendentes(false), 1500);
+})();
+</script>
+</body>
+</html>
